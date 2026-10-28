@@ -4,6 +4,7 @@ import 'package:recorrido_rosario/features/map/screens/notifications_screen.dart
 import 'package:recorrido_rosario/features/map/screens/map_screen.dart';
 import 'package:recorrido_rosario/features/map/screens/services_screen.dart';
 import 'package:recorrido_rosario/features/map/screens/profile_screen.dart';
+import 'package:recorrido_rosario/data/models/fraternity_model.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -14,20 +15,21 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
-
-  //Lsita de pantalla
-  final List<Widget> _screens = [
-    const MapScreen(),
-    const FraternitiesScreen(),
-    const ServicesScreen(),
-    const NotificationsScreen(),
-    const ProfileScreen(),
-  ];
+  FraternityModel? _selectedFraternity;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _screens[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          MapScreen(fraternityToShow: _selectedFraternity),
+          FraternitiesScreen(onViewOnMap: _showFraternityOnMap),
+          const ServicesScreen(),
+          const NotificationsScreen(),
+          const ProfileScreen(),
+        ],
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         type:
@@ -39,6 +41,10 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         onTap: (index) {
           setState(() {
             _currentIndex = index;
+
+            if(index != 0) {
+              _selectedFraternity = null;
+            }
           });
         },
         items: const [
@@ -59,5 +65,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ],
       ),
     );
+  }
+
+  void _showFraternityOnMap(FraternityModel fraternity) {
+    setState(() {
+      _selectedFraternity = fraternity;
+      _currentIndex = 0;
+    });
   }
 }

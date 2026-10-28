@@ -4,7 +4,26 @@ import 'package:recorrido_rosario/features/fraternities/providers/fraternities_p
 import '../../../data/models/fraternity_model.dart';
 
 class FraternitiesScreen extends ConsumerWidget {
-  const FraternitiesScreen({super.key});
+
+  final ValueChanged<FraternityModel> onViewOnMap;
+
+  const FraternitiesScreen({super.key, required this.onViewOnMap});
+
+  String _statusLabel(String status) {
+    switch (status.toLowerCase()){
+      case 'pending':
+        return 'Pendiente';
+      case 'started':
+        return 'En curso';
+      case 'halfway':
+        return 'A mitad del recorrido';
+      case 'finished':
+        return 'Finalizado';
+      default:
+        return status;
+    }
+  }
+
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,7 +59,7 @@ class FraternitiesScreen extends ConsumerWidget {
             itemCount: sortedFraternities.length,
             itemBuilder: (context, index) {
               final fraternity = sortedFraternities[index];
-              return _buildFraternityCardItem(context, fraternity);
+              return _buildFraternityCardItem(context, fraternity, onViewOnMap,);
             },
           );
         },
@@ -65,6 +84,7 @@ class FraternitiesScreen extends ConsumerWidget {
   Widget _buildFraternityCardItem(
     BuildContext context,
     FraternityModel fraternity,
+    ValueChanged<FraternityModel> onViewOnMap,
   ) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -147,7 +167,75 @@ class FraternitiesScreen extends ConsumerWidget {
                 size: 16,
                 color: Colors.white70,
               ),
-              onPressed: () {},
+              onPressed: () {
+                final isFinished = fraternity.status.toLowerCase() == 'finished';
+                final hasLocation = fraternity.latitude != null && fraternity.longitude != null;
+
+                showDialog<void>(
+                  context: context,
+                  builder: (dialogContext) {
+                    return AlertDialog(
+                      //azul
+                      backgroundColor: const Color(0xE61E2538),
+                      surfaceTintColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                      ),
+                      title: Text(fraternity.name),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            fraternity.description?.isNotEmpty == true
+                                ? fraternity.description!
+                                : 'Sin descripcion disponible',
+                            style: const TextStyle(color: Colors.white70),    
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Estado: ${_statusLabel(fraternity.status)}',
+                            style: const TextStyle(
+                              color: Color(0xFF34D399),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('Cerrar'),
+                        ),
+                        ElevatedButton.icon(
+                          // Se deshabilita si terminó o no hay ubicación guardada.
+                          onPressed: isFinished || !hasLocation
+                              ? null
+                              : () {
+                                  Navigator.of(dialogContext).pop();
+                                  onViewOnMap(fraternity);
+                                },
+                          icon: const Icon(Icons.map_outlined),
+                          label: Text(
+                            isFinished
+                                ? 'Recorrido finalizado'
+                                : hasLocation
+                                    ? 'Ver en el mapa'
+                                    : 'Ubicación no disponible',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF00B8D4),
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: Colors.white12,
+                            disabledForegroundColor: Colors.white54,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                );
+              },
             ),
           ],
         ),

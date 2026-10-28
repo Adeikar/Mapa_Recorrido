@@ -7,7 +7,9 @@ import '../../fraternities/providers/fraternities_provider.dart';
 import '../providers/map_route_provider.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.fraternityToShow,});
+
+  final FraternityModel? fraternityToShow;
 
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
@@ -16,11 +18,38 @@ class MapScreen extends ConsumerStatefulWidget {
 class _MapScreenState extends ConsumerState<MapScreen> {
   String? _selectedLandmark;
 
+  final MapController _mapController = MapController();
+
   @override
+  void didUpdateWidget(covariant MapScreen oldWidget){
+    super.didUpdateWidget(oldWidget);
+
+    final fraternity = widget.fraternityToShow;
+
+    if(fraternity ==null ||
+        fraternity.id == oldWidget.fraternityToShow?.id) {
+      return;    
+    }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final latitude = fraternity.latitude;
+      final longitude = fraternity.longitude;
+
+      if (latitude == null || longitude == null) return;
+
+      // Mueve la cámara a las coordenadas guardadas de esta fraternidad.
+      _mapController.move(
+        LatLng(latitude, longitude),
+        16,
+      );
+    });
+  }
   Widget build(BuildContext context) {
     final fraternitiesAsync = ref.watch(fraternitiesProvider);
     final routeAsync = ref.watch(mapRouteProvider);
     final route = routeAsync.valueOrNull;
+
 
     // Coordenadas iniciales de Viacha
     final initialCenter = const LatLng(-16.6528, -68.3006);
@@ -30,6 +59,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       body: Stack(
         children: [
           FlutterMap(
+            mapController: _mapController, 
             key: ValueKey(route != null),
             options: MapOptions(
               initialCenter: initialCenter,
@@ -538,7 +568,16 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                   borderRadius: BorderRadius.circular(16),
                 ),
               ),
-              onPressed: () {},
+              onPressed: () {
+                if (fraternity.latitude == null || fraternity.longitude == null ) {
+                  return;
+                }
+
+                _mapController.move(
+                  LatLng(fraternity.latitude!, fraternity.longitude!),
+                  16,
+                );
+              },
               icon: const Icon(Icons.explore_outlined, size: 20),
               label: const Text(
                 'Seguir fraternidad',
