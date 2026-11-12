@@ -19,6 +19,7 @@ dependencies:
 
   # Supabase
   supabase_flutter: ^2.6.0
+  file_picker: ^8.1.7
 
   # Mapas y Geolocalización
   flutter_map: ^7.0.2
@@ -42,5 +43,6 @@ flutter:
 
   assets:
     - assets/data/recorrido.geojson
+    - assets/data/geocompleto.geojson
 
   

@@ -10,7 +10,7 @@ Future<void> main() async {
   // Inicializa Supabase
   await Supabase.initialize(
     url: Env.supabaseUrl,
-    anonKey: Env.supabaseAnonKey,
+    publishableKey: Env.supabaseAnonKey,
   );
 
   // Usamos ProviderScope para Riverpod y llamamos a ViachaApp

@@ -5,11 +5,13 @@ import 'package:latlong2/latlong.dart';
 import '../../../data/models/fraternity_model.dart';
 import '../../fraternities/providers/fraternities_provider.dart';
 import '../providers/map_route_provider.dart';
+import '../providers/tracker_locations_provider.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
-  const MapScreen({super.key, this.fraternityToShow,});
+  const MapScreen({super.key, this.fraternityToShow, this.serviceToShow});
 
   final FraternityModel? fraternityToShow;
+  final MapServiceLocation? serviceToShow;
 
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
@@ -17,39 +19,53 @@ class MapScreen extends ConsumerStatefulWidget {
 
 class _MapScreenState extends ConsumerState<MapScreen> {
   String? _selectedLandmark;
+  String? _selectedServiceId;
+  final Set<MapServiceCategory> _selectedServiceCategories = {};
 
   final MapController _mapController = MapController();
 
   @override
-  void didUpdateWidget(covariant MapScreen oldWidget){
+  void didUpdateWidget(covariant MapScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
 
     final fraternity = widget.fraternityToShow;
-
-    if(fraternity ==null ||
-        fraternity.id == oldWidget.fraternityToShow?.id) {
-      return;    
-    }
+    if (fraternity != null && fraternity.id != oldWidget.fraternityToShow?.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+        if (!mounted) return;
 
-      final latitude = fraternity.latitude;
-      final longitude = fraternity.longitude;
+        final latitude = fraternity.latitude;
+        final longitude = fraternity.longitude;
 
-      if (latitude == null || longitude == null) return;
+        if (latitude == null || longitude == null) return;
 
-      // Mueve la cámara a las coordenadas guardadas de esta fraternidad.
-      _mapController.move(
-        LatLng(latitude, longitude),
-        16,
-      );
-    });
+        _mapController.move(LatLng(latitude, longitude), 16);
+      });
+    }
+
+    final service = widget.serviceToShow;
+    if (service != null && service.id != oldWidget.serviceToShow?.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+
+        setState(() {
+          _selectedServiceCategories.add(service.category);
+          _selectedServiceId = service.id;
+        });
+        _mapController.move(service.point, 17);
+      });
+    }
   }
+
+  @override
   Widget build(BuildContext context) {
     final fraternitiesAsync = ref.watch(fraternitiesProvider);
     final routeAsync = ref.watch(mapRouteProvider);
+    final trackerLocationsAsync = ref.watch(trackerLocationsProvider);
     final route = routeAsync.valueOrNull;
-
+    final locationsByFraternity = <String, TrackerLocation>{};
+    for (final location in trackerLocationsAsync.valueOrNull ?? []) {
+      locationsByFraternity.putIfAbsent(location.fraternityId, () => location);
+    }
 
     // Coordenadas iniciales de Viacha
     final initialCenter = const LatLng(-16.6528, -68.3006);
@@ -59,7 +75,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       body: Stack(
         children: [
           FlutterMap(
-            mapController: _mapController, 
+            mapController: _mapController,
             key: ValueKey(route != null),
             options: MapOptions(
               initialCenter: initialCenter,
@@ -69,7 +85,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               initialCameraFit: route == null
                   ? null
                   : CameraFit.bounds(
-                      bounds: LatLngBounds.fromPoints(route.routePoints),
+                      bounds: LatLngBounds.fromPoints(
+                        route.routeSegments
+                            .expand((segment) => segment)
+                            .toList(),
+                      ),
                       padding: const EdgeInsets.fromLTRB(36, 112, 36, 144),
                       maxZoom: 16,
                       minZoom: 13,
@@ -78,10 +98,26 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             children: [
               ColorFiltered(
                 colorFilter: const ColorFilter.matrix([
-                  0.12, 0, 0, 0, 18,
-                  0, 0.17, 0, 0, 22,
-                  0, 0, 0.27, 0, 35,
-                  0, 0, 0, 1, 0,
+                  0.12,
+                  0,
+                  0,
+                  0,
+                  18,
+                  0,
+                  0.17,
+                  0,
+                  0,
+                  22,
+                  0,
+                  0,
+                  0.27,
+                  0,
+                  35,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
                 ]),
                 child: TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
@@ -93,16 +129,18 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               routeAsync.when(
                 data: (route) => PolylineLayer(
                   polylines: [
-                    Polyline(
-                      points: route.routePoints,
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
-                      strokeWidth: 10,
-                    ),
-                    Polyline(
-                      points: route.routePoints,
-                      color: const Color(0xFF00E5FF),
-                      strokeWidth: 4.5,
-                    ),
+                    for (final segment in route.routeSegments) ...[
+                      Polyline(
+                        points: segment,
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                        strokeWidth: 10,
+                      ),
+                      Polyline(
+                        points: segment,
+                        color: const Color(0xFF00E5FF),
+                        strokeWidth: 4.5,
+                      ),
+                    ],
                   ],
                 ),
                 loading: () => const SizedBox.shrink(),
@@ -134,8 +172,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             color: const Color(0xFF1E2538),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                              color: const Color(0xFF00E5FF)
-                                  .withValues(alpha: 0.9),
+                              color: const Color(
+                                0xFF00E5FF,
+                              ).withValues(alpha: 0.9),
                             ),
                             boxShadow: const [
                               BoxShadow(
@@ -181,17 +220,36 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 loading: () => const MarkerLayer(markers: []),
                 error: (_, __) => const MarkerLayer(markers: []),
               ),
+              routeAsync.when(
+                data: (route) => MarkerLayer(
+                  markers: route.services
+                      .where(
+                        (service) => _selectedServiceCategories.contains(
+                          service.category,
+                        ),
+                      )
+                      .map(_buildServiceMarker)
+                      .toList(),
+                ),
+                loading: () => const MarkerLayer(markers: []),
+                error: (_, __) => const MarkerLayer(markers: []),
+              ),
 
               // 3. Capa de Marcadores en Tiempo Real
               fraternitiesAsync.when(
                 data: (fraternities) {
                   final markers = fraternities.map((fraternity) {
-                    // Extraemos las coordenadas del modelo (ajustadas a nulos con valores por defecto)
-                    final lat = fraternity.latitude ?? -16.6528;
-                    final lng = fraternity.longitude ?? -68.3006;
+                    final liveLocation =
+                        locationsByFraternity[fraternity.id]?.point;
+                    final point =
+                        liveLocation ??
+                        LatLng(
+                          fraternity.latitude ?? -16.6528,
+                          fraternity.longitude ?? -68.3006,
+                        );
 
                     return Marker(
-                      point: LatLng(lat, lng),
+                      point: point,
                       width: 55,
                       height: 55,
                       child: Container(
@@ -262,6 +320,26 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                       'No se pudo cargar el recorrido: $error',
                       style: const TextStyle(color: Colors.white),
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          trackerLocationsAsync.when(
+            data: (_) => const SizedBox.shrink(),
+            loading: () => const SizedBox.shrink(),
+            error: (error, _) => Positioned(
+              bottom: 88,
+              left: 16,
+              right: 16,
+              child: Material(
+                color: Colors.red.shade900,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Text(
+                    'No se pudieron cargar las ubicaciones: $error',
+                    style: const TextStyle(color: Colors.white),
                   ),
                 ),
               ),
@@ -350,109 +428,58 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     ],
                   ),
                 ),
-              ],
-            ),
-          ),
-
-          // Card Inferior de Fraternidad Detallada
-          Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
-            child: fraternitiesAsync.when(
-              data: (fraternities) {
-                if (fraternities.isEmpty) {
-                  return _buildInfoPanel(
-                    icon: Icons.groups_2_rounded,
-                    title: 'Aún no hay fraternidades',
-                    message: 'El recorrido ya está disponible en el mapa.',
-                  );
-                }
-
-                final currentFraternity = fraternities.first;
-                return _buildFraternityCard(context, currentFraternity);
-              },
-              loading: () => _buildInfoPanel(
-                icon: Icons.sync_rounded,
-                title: 'Cargando fraternidades',
-                message: 'Un momento, estamos actualizando la información.',
-                showProgress: true,
-              ),
-              error: (error, stack) => _buildInfoPanel(
-                icon: Icons.cloud_off_rounded,
-                title: 'No se pudieron cargar',
-                message: 'Revisa tu conexión e inténtalo nuevamente.',
-                isError: true,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoPanel({
-    required IconData icon,
-    required String title,
-    required String message,
-    bool showProgress = false,
-    bool isError = false,
-  }) {
-    final accentColor = isError ? Colors.redAccent : const Color(0xFF34D399);
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2538),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black38,
-            blurRadius: 18,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: showProgress
-                ? Padding(
-                    padding: const EdgeInsets.all(11),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: accentColor,
-                    ),
-                  )
-                : Icon(icon, color: accentColor, size: 23),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                const SizedBox(height: 4),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: MapServiceCategory.values.map((category) {
+                      final isSelected = _selectedServiceCategories.contains(
+                        category,
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FilterChip(
+                          selected: isSelected,
+                          showCheckmark: false,
+                          avatar: Icon(
+                            _serviceCategoryIcon(category),
+                            size: 18,
+                            color: isSelected
+                                ? Colors.white
+                                : _serviceCategoryColor(category),
+                          ),
+                          label: Text(_serviceCategoryLabel(category)),
+                          labelStyle: TextStyle(
+                            color: Colors.white,
+                            fontWeight: isSelected
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                          ),
+                          backgroundColor: const Color(
+                            0xFF1E2538,
+                          ).withValues(alpha: 0.96),
+                          selectedColor: _serviceCategoryColor(category),
+                          side: BorderSide(
+                            color: isSelected
+                                ? _serviceCategoryColor(category)
+                                : Colors.white24,
+                          ),
+                          onSelected: (selected) {
+                            setState(() {
+                              if (selected) {
+                                _selectedServiceCategories.add(category);
+                              } else {
+                                _selectedServiceCategories.remove(category);
+                                _selectedServiceId = null;
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    }).toList(),
                   ),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  message,
-                  style: const TextStyle(color: Colors.white70, fontSize: 12),
-                ),
               ],
             ),
           ),
@@ -461,132 +488,110 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
-  Widget _buildFraternityCard(
-    BuildContext context,
-    FraternityModel fraternity,
-  ) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2538),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-        boxShadow: const [
-          BoxShadow(
-            color: Colors.black54,
-            blurRadius: 20,
-            offset: Offset(0, -5),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
+  Marker _buildServiceMarker(MapServiceLocation service) {
+    final isSelected = _selectedServiceId == service.id;
+    final color = _serviceCategoryColor(service.category);
+
+    return Marker(
+      key: ValueKey('service-${service.id}'),
+      point: service.point,
+      width: isSelected ? 180 : 44,
+      height: isSelected ? 76 : 50,
+      alignment: Alignment.bottomCenter,
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedServiceId = isSelected ? null : service.id;
+          });
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            if (isSelected)
               Container(
+                constraints: const BoxConstraints(maxWidth: 170),
+                margin: const EdgeInsets.only(bottom: 2),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
+                  horizontal: 10,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF34D399).withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'N°${fraternity.number}',
-                  style: const TextStyle(
-                    color: Color(0xFF34D399),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      fraternity.name,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      fraternity.description ?? 'Sin descripción adicional',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Colors.white60,
-                      ),
+                  color: const Color(0xFF1E2538),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: color),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black38,
+                      blurRadius: 8,
+                      offset: Offset(0, 2),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.radio_button_checked,
-                    color: Colors.greenAccent,
-                    size: 14,
+                child: Text(
+                  service.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Estado: ${fraternity.status.toUpperCase()}',
-                    style: const TextStyle(
-                      color: Colors.greenAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      letterSpacing: 0.5,
+                ),
+              ),
+            SizedBox(
+              width: 42,
+              height: 46,
+              child: Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  Icon(Icons.location_on, size: 44, color: color),
+                  Positioned(
+                    top: 6,
+                    child: Icon(
+                      _serviceCategoryIcon(service.category),
+                      size: 17,
+                      color: Colors.white,
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF34D399),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-              ),
-              onPressed: () {
-                if (fraternity.latitude == null || fraternity.longitude == null ) {
-                  return;
-                }
-
-                _mapController.move(
-                  LatLng(fraternity.latitude!, fraternity.longitude!),
-                  16,
-                );
-              },
-              icon: const Icon(Icons.explore_outlined, size: 20),
-              label: const Text(
-                'Seguir fraternidad',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
+  }
+
+  IconData _serviceCategoryIcon(MapServiceCategory category) {
+    return switch (category) {
+      MapServiceCategory.police => Icons.local_police_rounded,
+      MapServiceCategory.restroom => Icons.wc_rounded,
+      MapServiceCategory.medical => Icons.medical_services_rounded,
+      MapServiceCategory.food => Icons.restaurant_rounded,
+      MapServiceCategory.pharmacy => Icons.local_pharmacy_rounded,
+      MapServiceCategory.transport => Icons.directions_bus_rounded,
+    };
+  }
+
+  Color _serviceCategoryColor(MapServiceCategory category) {
+    return switch (category) {
+      MapServiceCategory.police => const Color(0xFF3B82F6),
+      MapServiceCategory.restroom => const Color(0xFF14B8A6),
+      MapServiceCategory.medical => const Color(0xFFEF4444),
+      MapServiceCategory.food => const Color(0xFFF97316),
+      MapServiceCategory.pharmacy => const Color(0xFF8B5CF6),
+      MapServiceCategory.transport => const Color(0xFFEAB308),
+    };
+  }
+
+  String _serviceCategoryLabel(MapServiceCategory category) {
+    return switch (category) {
+      MapServiceCategory.police => 'Policía',
+      MapServiceCategory.restroom => 'Baños',
+      MapServiceCategory.medical => 'Médicos',
+      MapServiceCategory.food => 'Comida',
+      MapServiceCategory.pharmacy => 'Farmacia',
+      MapServiceCategory.transport => 'Transporte',
+    };
   }
 }

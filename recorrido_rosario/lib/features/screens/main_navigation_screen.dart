@@ -5,6 +5,7 @@ import 'package:recorrido_rosario/features/map/screens/map_screen.dart';
 import 'package:recorrido_rosario/features/map/screens/services_screen.dart';
 import 'package:recorrido_rosario/features/map/screens/profile_screen.dart';
 import 'package:recorrido_rosario/data/models/fraternity_model.dart';
+import 'package:recorrido_rosario/features/map/providers/map_route_provider.dart';
 
 class MainNavigationScreen extends StatefulWidget {
   const MainNavigationScreen({super.key});
@@ -16,6 +17,7 @@ class MainNavigationScreen extends StatefulWidget {
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   FraternityModel? _selectedFraternity;
+  MapServiceLocation? _selectedService;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +25,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          MapScreen(fraternityToShow: _selectedFraternity),
+          MapScreen(
+            fraternityToShow: _selectedFraternity,
+            serviceToShow: _selectedService,
+          ),
           FraternitiesScreen(onViewOnMap: _showFraternityOnMap),
-          const ServicesScreen(),
+          ServicesScreen(onServiceSelected: _showServiceOnMap),
           const NotificationsScreen(),
           const ProfileScreen(),
         ],
@@ -42,8 +47,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           setState(() {
             _currentIndex = index;
 
-            if(index != 0) {
+            if (index != 0) {
               _selectedFraternity = null;
+              _selectedService = null;
             }
           });
         },
@@ -70,6 +76,15 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   void _showFraternityOnMap(FraternityModel fraternity) {
     setState(() {
       _selectedFraternity = fraternity;
+      _selectedService = null;
+      _currentIndex = 0;
+    });
+  }
+
+  void _showServiceOnMap(MapServiceLocation service) {
+    setState(() {
+      _selectedService = service;
+      _selectedFraternity = null;
       _currentIndex = 0;
     });
   }

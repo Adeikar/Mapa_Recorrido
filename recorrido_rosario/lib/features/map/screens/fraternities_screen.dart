@@ -4,26 +4,24 @@ import 'package:recorrido_rosario/features/fraternities/providers/fraternities_p
 import '../../../data/models/fraternity_model.dart';
 
 class FraternitiesScreen extends ConsumerWidget {
-
   final ValueChanged<FraternityModel> onViewOnMap;
 
   const FraternitiesScreen({super.key, required this.onViewOnMap});
 
   String _statusLabel(String status) {
-    switch (status.toLowerCase()){
+    switch (status.toLowerCase()) {
       case 'pending':
-        return 'Pendiente';
+        return 'Pendiente de inicio';
       case 'started':
-        return 'En curso';
+        return 'En recorrido';
       case 'halfway':
-        return 'A mitad del recorrido';
+        return 'Por llegar al palco';
       case 'finished':
-        return 'Finalizado';
+        return 'Recorrido terminado';
       default:
         return status;
     }
   }
-
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,7 +57,7 @@ class FraternitiesScreen extends ConsumerWidget {
             itemCount: sortedFraternities.length,
             itemBuilder: (context, index) {
               final fraternity = sortedFraternities[index];
-              return _buildFraternityCardItem(context, fraternity, onViewOnMap,);
+              return _buildFraternityCardItem(context, fraternity, onViewOnMap);
             },
           );
         },
@@ -148,7 +146,7 @@ class FraternitiesScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        'Estado: ${fraternity.status}',
+                        'Estado: ${_statusLabel(fraternity.status)}',
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -168,8 +166,10 @@ class FraternitiesScreen extends ConsumerWidget {
                 color: Colors.white70,
               ),
               onPressed: () {
-                final isFinished = fraternity.status.toLowerCase() == 'finished';
-                final hasLocation = fraternity.latitude != null && fraternity.longitude != null;
+                final isFinished =
+                    fraternity.status.toLowerCase() == 'finished';
+                final hasLocation =
+                    fraternity.latitude != null && fraternity.longitude != null;
 
                 showDialog<void>(
                   context: context,
@@ -180,7 +180,9 @@ class FraternitiesScreen extends ConsumerWidget {
                       surfaceTintColor: Colors.transparent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(24),
-                        side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
                       ),
                       title: Text(fraternity.name),
                       content: Column(
@@ -191,7 +193,7 @@ class FraternitiesScreen extends ConsumerWidget {
                             fraternity.description?.isNotEmpty == true
                                 ? fraternity.description!
                                 : 'Sin descripcion disponible',
-                            style: const TextStyle(color: Colors.white70),    
+                            style: const TextStyle(color: Colors.white70),
                           ),
                           const SizedBox(height: 16),
                           Text(
@@ -221,8 +223,8 @@ class FraternitiesScreen extends ConsumerWidget {
                             isFinished
                                 ? 'Recorrido finalizado'
                                 : hasLocation
-                                    ? 'Ver en el mapa'
-                                    : 'Ubicación no disponible',
+                                ? 'Ver en el mapa'
+                                : 'Ubicación no disponible',
                           ),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF00B8D4),
@@ -233,7 +235,7 @@ class FraternitiesScreen extends ConsumerWidget {
                         ),
                       ],
                     );
-                  }
+                  },
                 );
               },
             ),
