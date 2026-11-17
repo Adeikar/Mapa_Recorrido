@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,10 +14,13 @@ class TrackerLoginScreen extends StatefulWidget {
 }
 
 class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
+  static const _requestTimeout = Duration(seconds: 20);
+
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _isResumingSession = false;
   String? _errorMessage;
 
   @override
@@ -25,13 +30,16 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
     super.dispose();
   }
 
-  Future<void> _signIn() async {
+  Future<void> _signIn({Session? resumedSession}) async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
+    final client = Supabase.instance.client;
+    final existingUser = resumedSession?.user ?? client.auth.currentUser;
 
-    if (email.isEmpty || password.isEmpty) {
+    if (existingUser == null && (email.isEmpty || password.isEmpty)) {
       setState(() {
-        _errorMessage = 'Escribe tu correo y contraseña.';
+        _isLoading = false;
+        _errorMessage = 'Escribe tu correo y contraseña para iniciar sesión.';
       });
       return;
     }
@@ -41,14 +49,13 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
       _errorMessage = null;
     });
 
-    final client = Supabase.instance.client;
-
     try {
-      final response = await client.auth.signInWithPassword(
-        email: email,
-        password: password,
-      );
-      final user = response.user;
+      final user =
+          existingUser ??
+          (await client.auth
+                  .signInWithPassword(email: email, password: password)
+                  .timeout(_requestTimeout))
+              .user;
 
       if (user == null) {
         await client.auth.signOut();
@@ -64,7 +71,8 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
           .from('app_admins')
           .select('user_id')
           .eq('user_id', user.id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(_requestTimeout);
       if (admin != null) {
         if (!mounted) return;
 
@@ -80,7 +88,8 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
           .from('trackers')
           .select('id, fraternity_id, is_active')
           .eq('user_id', user.id)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(_requestTimeout);
 
       final trackerId = tracker?['id'];
       final fraternityId = tracker?['fraternity_id'];
@@ -102,7 +111,8 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
           .from('fraternities')
           .select('name, number, status')
           .eq('id', fraternityId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(_requestTimeout);
 
       if (fraternity == null) {
         await client.auth.signOut();
@@ -145,6 +155,12 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
       setState(() {
         _errorMessage = error.message;
       });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'La verificación tardó demasiado. Revisa tu conexión e inténtalo otra vez.';
+      });
     } on PostgrestException catch (error) {
       await client.auth.signOut();
       if (!mounted) return;
@@ -155,64 +171,88 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
+          _isResumingSession = false;
         });
       }
     }
   }
 
   @override
+  void initState() {
+    super.initState();
+
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return;
+
+    _isLoading = true;
+    _isResumingSession = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _signIn(resumedSession: session);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E2538),
-      ),
+      appBar: AppBar(backgroundColor: const Color(0xFF1E2538)),
       backgroundColor: const Color(0xFF1E2538),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextFormField(
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(
-                labelText: 'Correo electrónico',
-                prefixIcon: Icon(Icons.email),
-                border: OutlineInputBorder(),
+      body: _isResumingSession
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Verificando la sesión guardada...'),
+                ],
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextFormField(
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: const InputDecoration(
+                      labelText: 'Correo electrónico',
+                      prefixIcon: Icon(Icons.email),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Contraseña',
+                      prefixIcon: Icon(Icons.lock_outline),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  if (_errorMessage != null) ...[
+                    Text(
+                      _errorMessage!,
+                      style: const TextStyle(color: Colors.red),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  FilledButton(
+                    onPressed: _isLoading ? null : _signIn,
+                    child: _isLoading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Iniciar sesión'),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            TextFormField(
-              controller: _passwordController,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Contraseña',
-                prefixIcon: Icon(Icons.lock_outline),
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 24),
-            if (_errorMessage != null) ...[
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.red),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-            ],
-            FilledButton(
-              onPressed: _isLoading ? null : _signIn,
-              child: _isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Iniciar sesión'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

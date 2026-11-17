@@ -3,17 +3,17 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/theme/app_theme.dart';
 import '../map/providers/map_route_provider.dart';
 
 part 'admin_dashboard/overview_page.dart';
 part 'admin_dashboard/events_page.dart';
 part 'admin_dashboard/fraternities_page.dart';
 part 'admin_dashboard/trackers_page.dart';
-part 'admin_dashboard/services_page.dart';
 part 'admin_dashboard/admin_crud_page.dart';
 part 'admin_dashboard/routes_page.dart';
 part 'admin_dashboard/notices_page.dart';
@@ -36,7 +36,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _AdminSection('Eventos', Icons.event_outlined),
     _AdminSection('Fraternidades', Icons.groups_outlined),
     _AdminSection('Rastreadores', Icons.badge_outlined),
-    _AdminSection('Servicios', Icons.room_service_outlined),
     _AdminSection('Rutas', Icons.route_outlined),
     _AdminSection('Avisos', Icons.notifications_outlined),
   ];
@@ -82,15 +81,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       1 => const _EventsPage(),
       2 => const _FraternitiesPage(),
       3 => const _TrackersPage(),
-      4 => const _ServicesPage(),
-      5 => const _RoutesPage(),
-      6 => const _NoticesPage(),
+      4 => const _RoutesPage(),
+      5 => const _NoticesPage(),
       _ => const _OverviewPage(),
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    return Theme(
+      data: AppTheme.staffTheme(Theme.of(context)),
+      child: Builder(builder: _buildDashboard),
+    );
+  }
+
+  Widget _buildDashboard(BuildContext context) {
     if (_isAdmin == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -126,7 +131,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final isWide = MediaQuery.sizeOf(context).width >= 900;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFF1E2538),
         title: Text(_sections[_selectedIndex].label),
+        centerTitle: false,
         actions: [
           IconButton(
             tooltip: 'Cerrar sesión',
@@ -154,9 +161,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           if (isWide) const VerticalDivider(width: 1),
           Expanded(
-            child: KeyedSubtree(
-              key: ValueKey(_selectedIndex),
-              child: _selectedPage(),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1440),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: KeyedSubtree(
+                    key: ValueKey(_selectedIndex),
+                    child: _selectedPage(),
+                  ),
+                ),
+              ),
             ),
           ),
         ],

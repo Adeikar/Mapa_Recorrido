@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class TrackerHomeScreen extends StatefulWidget {
   const TrackerHomeScreen({
     super.key,
@@ -208,6 +210,58 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    return Theme(
+      data: AppTheme.staffTheme(Theme.of(context)),
+      child: Builder(builder: _buildTrackerScreen),
+    );
+  }
+
+  Widget _buildTrackerScreen(BuildContext context) {
+    final statusColor = switch (_status) {
+      'started' => const Color(0xFF059669),
+      'halfway' => const Color(0xFFD97706),
+      'finished' => const Color(0xFF2563EB),
+      _ => Theme.of(context).colorScheme.outline,
+    };
+
+    final actions = <Widget>[];
+    if (nextStatusLabel != null) {
+      actions.add(
+        FilledButton(
+          onPressed: _isUpdatingStatus ? null : _updateStatus,
+          child: _isUpdatingStatus
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(nextStatusLabel!),
+        ),
+      );
+    }
+    if ((_status == 'started' || _status == 'halfway') && !_isTracking) {
+      actions.add(
+        FilledButton.icon(
+          onPressed: _isUpdatingStatus ? null : _startTracking,
+          icon: const Icon(Icons.my_location),
+          label: Text(
+            _isUpdatingStatus
+                ? 'Conectando ubicación…'
+                : 'Compartir mi ubicación',
+          ),
+        ),
+      );
+    }
+    if (_isTracking) {
+      actions.add(
+        OutlinedButton(
+          onPressed: () =>
+              _stopTracking(message: 'Dejaste de compartir tu ubicación.'),
+          child: const Text('Pausar ubicación'),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Módulo de rastreo'),
@@ -219,87 +273,162 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.groups, size: 64),
-              const SizedBox(height: 16),
-              Text(
-                'Fraternidad ${widget.fraternityNumber}',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                widget.fraternityName,
-                style: Theme.of(context).textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              Text('Estado: $statusLabel'),
-              if (_isTracking) ...[
-                const SizedBox(height: 8),
-                const Text('Compartiendo ubicación cada 10 segundos'),
-                if (_lastLocationUpdate != null)
-                  Text(
-                    'Última actualización: '
-                    '${_lastLocationUpdate!.hour.toString().padLeft(2, '0')}:'
-                    '${_lastLocationUpdate!.minute.toString().padLeft(2, '0')}:'
-                    '${_lastLocationUpdate!.second.toString().padLeft(2, '0')}',
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact = constraints.maxWidth < 560;
+            return SingleChildScrollView(
+              padding: EdgeInsets.all(compact ? 16 : 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(compact ? 20 : 32),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: AppColors.staffAccent.withValues(
+                                  alpha: 0.18,
+                                ),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Icon(
+                                Icons.groups,
+                                size: 32,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          Text(
+                            'Fraternidad ${widget.fraternityNumber}',
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                  letterSpacing: 0.6,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            widget.fraternityName,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 24),
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: statusColor.withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.route_outlined, color: statusColor),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Estado del recorrido',
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.labelMedium,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        statusLabel,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              color: statusColor,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_isTracking) ...[
+                            const SizedBox(height: 12),
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              leading: const Icon(
+                                Icons.my_location,
+                                color: AppColors.staffAccent,
+                              ),
+                              title: const Text('Ubicación compartida'),
+                              subtitle: Text(
+                                _lastLocationUpdate == null
+                                    ? 'Actualizando cada 10 segundos'
+                                    : 'Última actualización: '
+                                          '${_lastLocationUpdate!.hour.toString().padLeft(2, '0')}:'
+                                          '${_lastLocationUpdate!.minute.toString().padLeft(2, '0')}:'
+                                          '${_lastLocationUpdate!.second.toString().padLeft(2, '0')}',
+                              ),
+                            ),
+                          ],
+                          if (_errorMessage != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _errorMessage!,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                          if (actions.isNotEmpty) ...[
+                            const SizedBox(height: 24),
+                            if (compact)
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (
+                                    var index = 0;
+                                    index < actions.length;
+                                    index++
+                                  ) ...[
+                                    if (index > 0) const SizedBox(height: 10),
+                                    actions[index],
+                                  ],
+                                ],
+                              )
+                            else
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                spacing: 12,
+                                runSpacing: 12,
+                                children: actions,
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
-              ],
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _errorMessage!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                  textAlign: TextAlign.center,
                 ),
-              ],
-              const SizedBox(height: 32),
-              if (nextStatusLabel != null)
-                FilledButton(
-                  onPressed: _isUpdatingStatus ? null : _updateStatus,
-                  child: _isUpdatingStatus
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(nextStatusLabel!),
-                ),
-              if ((_status == 'started' || _status == 'halfway') &&
-                  !_isTracking) ...[
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _isUpdatingStatus ? null : _startTracking,
-                  icon: const Icon(Icons.my_location),
-                  label: Text(
-                    _isUpdatingStatus
-                        ? 'Conectando ubicación…'
-                        : 'Compartir mi ubicación',
-                  ),
-                ),
-              ],
-              if (_isTracking) ...[
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () => _stopTracking(
-                    message: 'Dejaste de compartir tu ubicación.',
-                  ),
-                  child: const Text('Pausar ubicación'),
-                ),
-              ],
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _signOut(context),
-                icon: const Icon(Icons.logout),
-                label: const Text('Cerrar sesión'),
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

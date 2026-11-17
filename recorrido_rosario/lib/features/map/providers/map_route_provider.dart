@@ -28,12 +28,6 @@ final mapRouteProvider = StreamProvider<MapRouteData>((ref) {
         table: 'events',
         callback: (_) => refreshRoute(),
       )
-      .onPostgresChanges(
-        event: PostgresChangeEvent.all,
-        schema: 'public',
-        table: 'services',
-        callback: (_) => refreshRoute(),
-      )
       .subscribe();
 
   ref.onDispose(() {
@@ -60,19 +54,11 @@ Future<MapRouteData> _loadRouteData(SupabaseClient client) async {
       : parseMapRouteGeoJson(
           routeSource is String ? jsonDecode(routeSource) : routeSource,
         );
-  final serviceRows = await client
-      .from('services')
-      .select('id,type,name,latitude,longitude')
-      .eq('event_id', activeEvent['id'])
-      .eq('is_active', true)
-      .order('name');
 
   return MapRouteData(
     routeSegments: route.routeSegments,
     landmarks: route.landmarks,
-    services: serviceRows.isEmpty
-        ? route.services
-        : serviceRows.map(_mapServiceFromRow).toList(growable: false),
+    services: route.services,
   );
 }
 
@@ -80,6 +66,71 @@ Future<MapRouteData> _loadLocalRoute() async {
   const assetPath = 'assets/data/geocompleto.geojson';
   final source = await rootBundle.loadString(assetPath);
   return parseMapRouteGeoJson(jsonDecode(source));
+}
+
+(int, int) validateMapRouteGeoJson(Object? decoded) {
+  if (decoded is! Map<String, dynamic> ||
+      decoded['type'] != 'FeatureCollection' ||
+      decoded['features'] is! List) {
+    throw const FormatException(
+      'El archivo debe ser un GeoJSON FeatureCollection.',
+    );
+  }
+
+  var segmentCount = 0;
+  var pointCount = 0;
+  for (final feature in decoded['features'] as List) {
+    if (feature is! Map<String, dynamic>) {
+      throw const FormatException('El GeoJSON contiene una feature inválida.');
+    }
+
+    final geometry = feature['geometry'];
+    if (geometry == null) continue;
+    if (geometry is! Map<String, dynamic>) {
+      throw const FormatException(
+        'El GeoJSON contiene una geometría inválida.',
+      );
+    }
+    if (geometry['type'] != 'LineString') continue;
+
+    final coordinates = geometry['coordinates'];
+    if (coordinates is! List) {
+      throw const FormatException('La ruta no tiene coordenadas válidas.');
+    }
+    if (coordinates.isEmpty) continue;
+
+    for (final coordinate in coordinates) {
+      if (coordinate is! List ||
+          coordinate.length < 2 ||
+          coordinate[0] is! num ||
+          coordinate[1] is! num) {
+        throw const FormatException(
+          'El GeoJSON contiene coordenadas inválidas.',
+        );
+      }
+
+      final longitude = (coordinate[0] as num).toDouble();
+      final latitude = (coordinate[1] as num).toDouble();
+      if (longitude < -180 ||
+          longitude > 180 ||
+          latitude < -90 ||
+          latitude > 90) {
+        throw const FormatException('Hay coordenadas fuera de rango.');
+      }
+    }
+
+    if (coordinates.length < 2) continue;
+    segmentCount++;
+    pointCount += coordinates.length;
+  }
+
+  if (segmentCount == 0) {
+    throw const FormatException(
+      'No se encontró ningún tramo LineString con al menos dos coordenadas.',
+    );
+  }
+
+  return (segmentCount, pointCount);
 }
 
 MapRouteData parseMapRouteGeoJson(dynamic decoded) {
@@ -162,62 +213,6 @@ MapRouteData parseMapRouteGeoJson(dynamic decoded) {
     landmarks: landmarks,
     services: services,
   );
-}
-
-MapServiceLocation _mapServiceFromRow(Map<String, dynamic> row) {
-  final id = row['id'];
-  final name = row['name'];
-  final type = row['type'];
-  final latitude = row['latitude'];
-  final longitude = row['longitude'];
-  if (id == null ||
-      name is! String ||
-      type is! String ||
-      latitude is! num ||
-      longitude is! num) {
-    throw const FormatException(
-      'La tabla de servicios contiene una ubicación inválida.',
-    );
-  }
-
-  final category = _serviceCategoryFromType(type);
-  if (category == null) {
-    throw FormatException('Tipo de servicio no reconocido: $type');
-  }
-
-  return MapServiceLocation(
-    id: id.toString(),
-    point: LatLng(latitude.toDouble(), longitude.toDouble()),
-    name: name,
-    category: category,
-  );
-}
-
-MapServiceCategory? _serviceCategoryFromType(String type) {
-  final normalized = type
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ñ', 'n');
-
-  return switch (normalized) {
-    'police' || 'policia' => MapServiceCategory.police,
-    'restroom' ||
-    'bathroom' ||
-    'bano' ||
-    'banos' => MapServiceCategory.restroom,
-    'medical' ||
-    'health' ||
-    'medico' ||
-    'atencion medica' => MapServiceCategory.medical,
-    'food' || 'comida' => MapServiceCategory.food,
-    'pharmacy' || 'farmacia' => MapServiceCategory.pharmacy,
-    'transport' || 'transporte' => MapServiceCategory.transport,
-    _ => null,
-  };
 }
 
 MapServiceCategory? _serviceCategoryFromName(String name) {

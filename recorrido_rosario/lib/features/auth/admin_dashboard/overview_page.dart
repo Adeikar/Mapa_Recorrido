@@ -16,7 +16,10 @@ class _OverviewPageState extends State<_OverviewPage> {
     super.initState();
     _summary = _loadSummary();
     _refreshTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) setState(() => _summary = _loadSummary());
+      if (!mounted) return;
+      setState(() {
+        _summary = _loadSummary();
+      });
     });
   }
 
@@ -122,28 +125,53 @@ class _OverviewPageState extends State<_OverviewPage> {
                     : 'Evento activo: ${activeEvents.first['name']}',
               ),
               const SizedBox(height: 20),
-              Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  _MetricCard(
-                    label: 'Evento activo',
-                    value: activeEvents.length,
-                  ),
-                  _MetricCard(
-                    label: 'Fraternidades activas',
-                    value: activeFraternities,
-                  ),
-                  _MetricCard(
-                    label: 'Rastreadores activos',
-                    value: activeTrackers,
-                  ),
-                  _MetricCard(
-                    label: 'Rastreadores en línea',
-                    value: onlineTrackers,
-                  ),
-                  _MetricCard(label: 'En recorrido', value: inProgress),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cardWidth = constraints.maxWidth < 560
+                      ? constraints.maxWidth
+                      : 240.0;
+                  return Wrap(
+                    spacing: 16,
+                    runSpacing: 16,
+                    children: [
+                      SizedBox(
+                        width: cardWidth,
+                        child: _MetricCard(
+                          label: 'Evento activo',
+                          value: activeEvents.length,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: _MetricCard(
+                          label: 'Fraternidades activas',
+                          value: activeFraternities,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: _MetricCard(
+                          label: 'Rastreadores activos',
+                          value: activeTrackers,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: _MetricCard(
+                          label: 'Rastreadores en línea',
+                          value: onlineTrackers,
+                        ),
+                      ),
+                      SizedBox(
+                        width: cardWidth,
+                        child: _MetricCard(
+                          label: 'En recorrido',
+                          value: inProgress,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 24),
               Text(
@@ -192,19 +220,27 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 220,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label),
-              const SizedBox(height: 10),
-              Text('$value', style: Theme.of(context).textTheme.headlineMedium),
-            ],
-          ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '$value',
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                color: Theme.of(context).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -246,7 +282,9 @@ class _TrackerStatusCard extends StatelessWidget {
       child: ListTile(
         leading: Icon(
           isOnline ? Icons.location_on : Icons.location_off,
-          color: isOnline ? Colors.green : Colors.grey,
+          color: isOnline
+              ? AppColors.staffAccent
+              : Theme.of(context).colorScheme.outline,
         ),
         title: Text(
           tracker['full_name']?.toString().trim().isNotEmpty == true

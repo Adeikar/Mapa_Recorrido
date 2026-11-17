@@ -60,4 +60,17 @@ void main() {
       );
     },
   );
+
+  test(
+    'accepts valid routes while ignoring empty LineString features',
+    () async {
+      final source = await rootBundle.loadString(
+        'assets/data/geocompleto.geojson',
+      );
+      final summary = validateMapRouteGeoJson(jsonDecode(source));
+
+      expect(summary.$1, 3);
+      expect(summary.$2, 172);
+    },
+  );
 }

@@ -10,7 +10,6 @@ class _TrackersPage extends StatelessWidget {
       table: 'trackers',
       columns: const [
         'id',
-        'user_id',
         'fraternity_id',
         'full_name',
         'phone',
@@ -19,12 +18,12 @@ class _TrackersPage extends StatelessWidget {
       ],
       orderBy: 'created_at',
       titleColumn: 'full_name',
-      subtitleColumns: const ['user_id', 'phone', 'fraternity_id'],
+      subtitleColumns: const ['phone', 'fraternity_id'],
       fields: const [
         _AdminField(
-          'user_id',
-          'UUID del usuario (creado en Supabase Auth)',
-          _FieldKind.text,
+          'account_email',
+          'Correo de la cuenta de acceso',
+          _FieldKind.authEmail,
           required: true,
         ),
         _AdminField(
@@ -37,7 +36,12 @@ class _TrackersPage extends StatelessWidget {
           choiceLabel: 'name',
           choiceActiveOnly: true,
         ),
-        _AdminField('full_name', 'Nombre completo', _FieldKind.text),
+        _AdminField(
+          'full_name',
+          'Nombre completo',
+          _FieldKind.text,
+          required: true,
+        ),
         _AdminField('phone', 'Teléfono', _FieldKind.text),
         _AdminField(
           'is_active',

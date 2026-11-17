@@ -95,7 +95,7 @@ class _RoutesPageState extends State<_RoutesPage> {
         throw const FormatException('No se pudo leer el archivo seleccionado.');
       }
       final decoded = jsonDecode(utf8.decode(bytes));
-      final summary = _validateRoute(decoded);
+      final summary = validateMapRouteGeoJson(decoded);
       parseMapRouteGeoJson(decoded);
       if (!mounted) return;
       setState(() {
@@ -108,60 +108,6 @@ class _RoutesPageState extends State<_RoutesPage> {
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     }
-  }
-
-  (int, int) _validateRoute(Object? decoded) {
-    if (decoded is! Map<String, dynamic> ||
-        decoded['type'] != 'FeatureCollection' ||
-        decoded['features'] is! List) {
-      throw const FormatException(
-        'El archivo debe ser un GeoJSON FeatureCollection.',
-      );
-    }
-    var segmentCount = 0;
-    var points = 0;
-    for (final feature in decoded['features'] as List) {
-      if (feature is! Map<String, dynamic>) {
-        throw const FormatException(
-          'El GeoJSON contiene una feature inválida.',
-        );
-      }
-      final geometry = feature['geometry'];
-      if (geometry is! Map<String, dynamic> ||
-          geometry['type'] != 'LineString') {
-        continue;
-      }
-      final coordinates = geometry['coordinates'];
-      if (coordinates is! List || coordinates.length < 2) {
-        throw const FormatException(
-          'Cada tramo LineString debe tener al menos dos coordenadas.',
-        );
-      }
-      for (final coordinate in coordinates) {
-        if (coordinate is! List ||
-            coordinate.length < 2 ||
-            coordinate[0] is! num ||
-            coordinate[1] is! num) {
-          throw const FormatException(
-            'El GeoJSON contiene coordenadas inválidas.',
-          );
-        }
-        final longitude = (coordinate[0] as num).toDouble();
-        final latitude = (coordinate[1] as num).toDouble();
-        if (longitude < -180 ||
-            longitude > 180 ||
-            latitude < -90 ||
-            latitude > 90) {
-          throw const FormatException('Hay coordenadas fuera de rango.');
-        }
-      }
-      segmentCount++;
-      points += coordinates.length;
-    }
-    if (segmentCount == 0) {
-      throw const FormatException('No se encontró ningún tramo LineString.');
-    }
-    return (segmentCount, points);
   }
 
   Future<void> _publish(Map<String, dynamic> route) async {
@@ -221,7 +167,7 @@ class _RoutesPageState extends State<_RoutesPage> {
                   for (final segment in data.routeSegments)
                     Polyline(
                       points: segment,
-                      color: const Color(0xFF0097A7),
+                      color: AppColors.staffAccent,
                       strokeWidth: 5,
                     ),
                 ],
