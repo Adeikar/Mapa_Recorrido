@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/theme/app_theme.dart';
+import 'morenada_mascot.dart';
 import 'tracker_home_screen.dart';
 import 'admin_dashboard_screen.dart';
 
@@ -18,16 +20,51 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
 
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _emailFocusNode = FocusNode();
+  final _passwordFocusNode = FocusNode();
 
   bool _isLoading = false;
   bool _isResumingSession = false;
+  bool _isPasswordVisible = false;
+  bool _isEmailFocused = false;
+  bool _isPasswordFocused = false;
   String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailFocusNode.addListener(_updateFieldFocus);
+    _passwordFocusNode.addListener(_updateFieldFocus);
+
+    final session = Supabase.instance.client.auth.currentSession;
+    if (session == null) return;
+
+    _isLoading = true;
+    _isResumingSession = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _signIn(resumedSession: session);
+    });
+  }
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
+    _emailFocusNode
+      ..removeListener(_updateFieldFocus)
+      ..dispose();
+    _passwordFocusNode
+      ..removeListener(_updateFieldFocus)
+      ..dispose();
     super.dispose();
+  }
+
+  void _updateFieldFocus() {
+    if (!mounted) return;
+    setState(() {
+      _isEmailFocused = _emailFocusNode.hasFocus;
+      _isPasswordFocused = _passwordFocusNode.hasFocus;
+    });
   }
 
   Future<void> _signIn({Session? resumedSession}) async {
@@ -178,24 +215,9 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
   }
 
   @override
-  void initState() {
-    super.initState();
-
-    final session = Supabase.instance.client.auth.currentSession;
-    if (session == null) return;
-
-    _isLoading = true;
-    _isResumingSession = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _signIn(resumedSession: session);
-    });
-  }
-
-  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: const Color(0xFF1E2538)),
-      backgroundColor: const Color(0xFF1E2538),
+      backgroundColor: AppColors.publicCanvasDark,
       body: _isResumingSession
           ? const Center(
               child: Column(
@@ -203,54 +225,162 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
                 children: [
                   CircularProgressIndicator(),
                   SizedBox(height: 16),
-                  Text('Verificando la sesión guardada...'),
+                  Text(
+                    'Verificando la sesión guardada...',
+                    style: TextStyle(color: Colors.white),
+                  ),
                 ],
               ),
             )
-          : Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Correo electrónico',
-                      prefixIcon: Icon(Icons.email),
-                      border: OutlineInputBorder(),
+          : SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final mascotSize = constraints.maxWidth < 380 ? 190.0 : 230.0;
+                  return SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 24,
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Contraseña',
-                      prefixIcon: Icon(Icons.lock_outline),
-                      border: OutlineInputBorder(),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight > 48
+                            ? constraints.maxHeight - 48
+                            : 0,
+                      ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: mascotSize,
+                                child: MorenadaMascot(
+                                  lookAtEmail: _isEmailFocused,
+                                  coverEyes: _isPasswordFocused,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Acceso del personal',
+                                style: Theme.of(context).textTheme.headlineSmall
+                                    ?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 20),
+                              Card(
+                                color: const Color(0xFFF8FAFC),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      TextFormField(
+                                        controller: _emailController,
+                                        focusNode: _emailFocusNode,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        style: const TextStyle(
+                                          color: Color(0xFF172033),
+                                        ),
+                                        decoration: const InputDecoration(
+                                          labelText: 'Correo electrónico',
+                                          labelStyle: TextStyle(
+                                            color: Color(0xFF64748B),
+                                          ),
+                                          prefixIcon: Icon(
+                                            Icons.email_outlined,
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: OutlineInputBorder(),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+                                      TextFormField(
+                                        controller: _passwordController,
+                                        focusNode: _passwordFocusNode,
+                                        obscureText: !_isPasswordVisible,
+                                        style: const TextStyle(
+                                          color: Color(0xFF172033),
+                                        ),
+                                        decoration: InputDecoration(
+                                          labelText: 'Contraseña',
+                                          labelStyle: const TextStyle(
+                                            color: Color(0xFF64748B),
+                                          ),
+                                          prefixIcon: const Icon(
+                                            Icons.lock_outline,
+                                          ),
+                                          suffixIcon: IconButton(
+                                            tooltip: _isPasswordVisible
+                                                ? 'Ocultar contraseña'
+                                                : 'Mostrar contraseña',
+                                            onPressed: () => setState(
+                                              () => _isPasswordVisible =
+                                                  !_isPasswordVisible,
+                                            ),
+                                            icon: Icon(
+                                              _isPasswordVisible
+                                                  ? Icons.visibility_off
+                                                  : Icons.visibility,
+                                            ),
+                                          ),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          border: const OutlineInputBorder(),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 20),
+                                      if (_errorMessage != null) ...[
+                                        Text(
+                                          _errorMessage!,
+                                          style: const TextStyle(
+                                            color: Color(0xFFB91C1C),
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                        const SizedBox(height: 14),
+                                      ],
+                                      FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFF34D399,
+                                          ),
+                                          foregroundColor: AppColors.primary,
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 15,
+                                          ),
+                                        ),
+                                        onPressed: _isLoading ? null : _signIn,
+                                        child: _isLoading
+                                            ? const SizedBox(
+                                                width: 20,
+                                                height: 20,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            : const Text('Iniciar sesión'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
-                  if (_errorMessage != null) ...[
-                    Text(
-                      _errorMessage!,
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  FilledButton(
-                    onPressed: _isLoading ? null : _signIn,
-                    child: _isLoading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Iniciar sesión'),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
     );

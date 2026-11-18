@@ -3,20 +3,32 @@ import 'package:recorrido_rosario/features/screens/main_navigation_screen.dart';
 import 'package:recorrido_rosario/core/theme/app_theme.dart';
 import 'package:recorrido_rosario/features/map/screens/map_screen.dart';
 
-class ViachaApp extends StatelessWidget {
+class ViachaApp extends StatefulWidget {
   const ViachaApp({super.key});
 
   @override
-  Widget build(BuildContext context){
+  State<ViachaApp> createState() => _ViachaAppState();
+}
+
+class _ViachaAppState extends State<ViachaApp> {
+  ThemeMode _themeMode = ThemeMode.system;
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Entrada del Rosario',
       debugShowCheckedModeBanner: false,
 
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.system,
+      themeMode: _themeMode,
 
-      home: const MainNavigationScreen(),
+      home: MainNavigationScreen(
+        themeMode: _themeMode,
+        onThemeModeChanged: (themeMode) {
+          setState(() => _themeMode = themeMode);
+        },
+      ),
     );
   }
 }
@@ -27,7 +39,6 @@ class ResponsiveMainLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double screenWidth = MediaQuery.of(context).size.width;
-    
 
     bool isDesktop = screenWidth >= 850;
 
@@ -48,7 +59,10 @@ class ResponsiveMainLayout extends StatelessWidget {
                         const SizedBox(width: 10),
                         const Text(
                           'viacha EN VIVO',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
@@ -62,17 +76,12 @@ class ResponsiveMainLayout extends StatelessWidget {
                 ],
               ),
             ),
-            const Expanded(
-              child: MapScreen(),
-            ),
+            const Expanded(child: MapScreen()),
           ],
         ),
       );
     } else {
-
-      return const Scaffold(
-        body: MapScreen(), 
-      );
+      return const Scaffold(body: MapScreen());
     }
   }
 }

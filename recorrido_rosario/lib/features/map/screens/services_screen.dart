@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../providers/map_route_provider.dart';
 
 class ServicesScreen extends ConsumerStatefulWidget {
@@ -17,17 +18,29 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = isDark
+        ? AppColors.publicTextDark
+        : AppColors.publicTextLight;
+    final muted = isDark
+        ? AppColors.publicMutedDark
+        : AppColors.publicMutedLight;
+    final surface = isDark
+        ? AppColors.publicSurfaceDark
+        : AppColors.publicSurfaceLight;
     final mapDataAsync = ref.watch(mapRouteProvider);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF111622),
+      backgroundColor: isDark
+          ? AppColors.publicCanvasDark
+          : AppColors.publicCanvasLight,
       appBar: AppBar(
         title: const Text(
           'Servicios',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF1E2538),
-        foregroundColor: Colors.white,
+        backgroundColor: surface,
+        foregroundColor: foreground,
         elevation: 0,
       ),
       body: mapDataAsync.when(
@@ -37,7 +50,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
             padding: const EdgeInsets.all(24),
             child: Text(
               'No se pudieron cargar los servicios: $error',
-              style: const TextStyle(color: Colors.white),
+              style: TextStyle(color: foreground),
               textAlign: TextAlign.center,
             ),
           ),
@@ -70,10 +83,10 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
               ),
               Expanded(
                 child: services.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'No hay ubicaciones en esta categoría.',
-                          style: TextStyle(color: Colors.white70),
+                          style: TextStyle(color: muted),
                         ),
                       )
                     : ListView.separated(
@@ -84,7 +97,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                           final service = services[index];
 
                           return Card(
-                            color: const Color(0xFF1E2538),
+                            color: surface,
                             margin: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
@@ -101,8 +114,8 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                               ),
                               title: Text(
                                 service.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: foreground,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
@@ -110,10 +123,7 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
                                 '${_categoryLabel(service.category)}'
                                 ' · ${service.point.latitude.toStringAsFixed(5)},'
                                 ' ${service.point.longitude.toStringAsFixed(5)}',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
+                                style: TextStyle(color: muted, fontSize: 12),
                               ),
                               trailing: const Icon(
                                 Icons.map_outlined,
@@ -137,6 +147,16 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
     required MapServiceCategory? category,
   }) {
     final isSelected = _selectedCategory == category;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = isDark
+        ? AppColors.publicTextDark
+        : AppColors.publicTextLight;
+    final surface = isDark
+        ? AppColors.publicSurfaceDark
+        : AppColors.publicSurfaceLight;
+    final border = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : AppColors.publicBorderLight;
 
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -145,14 +165,12 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         selected: isSelected,
         showCheckmark: false,
         labelStyle: TextStyle(
-          color: Colors.white,
+          color: isSelected ? Colors.white : foreground,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
-        backgroundColor: const Color(0xFF1E2538),
-        selectedColor: const Color(0xFF34D399),
-        side: BorderSide(
-          color: isSelected ? const Color(0xFF34D399) : Colors.white24,
-        ),
+        backgroundColor: surface,
+        selectedColor: AppColors.publicGreen,
+        side: BorderSide(color: isSelected ? AppColors.publicGreen : border),
         onSelected: (_) {
           setState(() {
             _selectedCategory = category;

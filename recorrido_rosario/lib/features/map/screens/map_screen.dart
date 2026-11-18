@@ -2,16 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/fraternity_model.dart';
 import '../../fraternities/providers/fraternities_provider.dart';
 import '../providers/map_route_provider.dart';
 import '../providers/tracker_locations_provider.dart';
 
 class MapScreen extends ConsumerStatefulWidget {
-  const MapScreen({super.key, this.fraternityToShow, this.serviceToShow});
+  const MapScreen({
+    super.key,
+    this.fraternityToShow,
+    this.serviceToShow,
+    this.showHeader = true,
+  });
 
   final FraternityModel? fraternityToShow;
   final MapServiceLocation? serviceToShow;
+  final bool showHeader;
 
   @override
   ConsumerState<MapScreen> createState() => _MapScreenState();
@@ -58,6 +65,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final routeColor = isDark ? AppColors.publicAccent : AppColors.publicGreen;
+    final mapSurface = isDark
+        ? AppColors.publicSurfaceDark
+        : AppColors.publicSurfaceLight;
+    final mapForeground = isDark
+        ? AppColors.publicTextDark
+        : AppColors.publicTextLight;
+    final mapMuted = isDark
+        ? AppColors.publicMutedDark
+        : AppColors.publicMutedLight;
     final fraternitiesAsync = ref.watch(fraternitiesProvider);
     final routeAsync = ref.watch(mapRouteProvider);
     final trackerLocationsAsync = ref.watch(trackerLocationsProvider);
@@ -71,7 +89,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     final initialCenter = const LatLng(-16.6528, -68.3006);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF111622),
+      backgroundColor: isDark
+          ? AppColors.publicCanvasDark
+          : AppColors.publicCanvasLight,
       body: Stack(
         children: [
           FlutterMap(
@@ -90,40 +110,49 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                             .expand((segment) => segment)
                             .toList(),
                       ),
-                      padding: const EdgeInsets.fromLTRB(36, 112, 36, 144),
+                      padding: widget.showHeader
+                          ? const EdgeInsets.fromLTRB(36, 112, 36, 144)
+                          : const EdgeInsets.all(32),
                       maxZoom: 16,
                       minZoom: 13,
                     ),
             ),
             children: [
-              ColorFiltered(
-                colorFilter: const ColorFilter.matrix([
-                  0.12,
-                  0,
-                  0,
-                  0,
-                  18,
-                  0,
-                  0.17,
-                  0,
-                  0,
-                  22,
-                  0,
-                  0,
-                  0.27,
-                  0,
-                  35,
-                  0,
-                  0,
-                  0,
-                  1,
-                  0,
-                ]),
-                child: TileLayer(
+              if (isDark)
+                ColorFiltered(
+                  colorFilter: const ColorFilter.matrix([
+                    0.17,
+                    0.03,
+                    0.01,
+                    0,
+                    6,
+                    0.03,
+                    0.25,
+                    0.03,
+                    0,
+                    8,
+                    0.01,
+                    0.04,
+                    0.15,
+                    0,
+                    5,
+                    0,
+                    0,
+                    0,
+                    1,
+                    0,
+                  ]),
+                  child: TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.viacha.entrada_app',
+                  ),
+                )
+              else
+                TileLayer(
                   urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                   userAgentPackageName: 'com.viacha.entrada_app',
                 ),
-              ),
 
               // 2. Recorrido y puntos de referencia del GeoJSON
               routeAsync.when(
@@ -132,12 +161,12 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     for (final segment in route.routeSegments) ...[
                       Polyline(
                         points: segment,
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                        color: routeColor.withValues(alpha: 0.28),
                         strokeWidth: 10,
                       ),
                       Polyline(
                         points: segment,
-                        color: const Color(0xFF00E5FF),
+                        color: routeColor,
                         strokeWidth: 4.5,
                       ),
                     ],
@@ -169,12 +198,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF1E2538),
+                            color: mapSurface,
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                              color: const Color(
-                                0xFF00E5FF,
-                              ).withValues(alpha: 0.9),
+                              color: routeColor.withValues(alpha: 0.9),
                             ),
                             boxShadow: const [
                               BoxShadow(
@@ -193,7 +220,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                 isStart
                                     ? Icons.flag_rounded
                                     : Icons.place_rounded,
-                                color: const Color(0xFF00E5FF),
+                                color: routeColor,
                                 size: 22,
                               ),
                               if (isSelected) ...[
@@ -202,8 +229,8 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                                   child: Text(
                                     landmark.name,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
+                                    style: TextStyle(
+                                      color: mapForeground,
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
                                     ),
@@ -329,7 +356,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             data: (_) => const SizedBox.shrink(),
             loading: () => const SizedBox.shrink(),
             error: (error, _) => Positioned(
-              bottom: 88,
+              bottom: widget.showHeader ? 88 : 16,
               left: 16,
               right: 16,
               child: Material(
@@ -347,142 +374,147 @@ class _MapScreenState extends ConsumerState<MapScreen> {
           ),
 
           // Header Superior (Viacha En Vivo)
-          SafeArea(
-            child: Column(
-              children: [
-                Container(
-                  margin: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1E2538).withValues(alpha: 0.96),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white10),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black38,
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
+          if (widget.showHeader)
+            SafeArea(
+              child: Column(
+                children: [
+                  Container(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: mapSurface.withValues(alpha: 0.96),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white10
+                            : AppColors.publicBorderLight,
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF34D399),
-                          borderRadius: BorderRadius.circular(8),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black38,
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
                         ),
-                        child: const Icon(
-                          Icons.church,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Viacha EN VIVO',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: Colors.white,
-                            ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF34D399),
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          Text(
-                            'Entrada de Viacha • Bolivia',
-                            style: TextStyle(fontSize: 11, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Row(
-                        children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: Colors.greenAccent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          const Text(
-                            'EN VIVO',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.greenAccent,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: MapServiceCategory.values.map((category) {
-                      final isSelected = _selectedServiceCategories.contains(
-                        category,
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: FilterChip(
-                          selected: isSelected,
-                          showCheckmark: false,
-                          avatar: Icon(
-                            _serviceCategoryIcon(category),
-                            size: 18,
-                            color: isSelected
-                                ? Colors.white
-                                : _serviceCategoryColor(category),
-                          ),
-                          label: Text(_serviceCategoryLabel(category)),
-                          labelStyle: TextStyle(
+                          child: const Icon(
+                            Icons.church,
                             color: Colors.white,
-                            fontWeight: isSelected
-                                ? FontWeight.bold
-                                : FontWeight.normal,
+                            size: 20,
                           ),
-                          backgroundColor: const Color(
-                            0xFF1E2538,
-                          ).withValues(alpha: 0.96),
-                          selectedColor: _serviceCategoryColor(category),
-                          side: BorderSide(
-                            color: isSelected
-                                ? _serviceCategoryColor(category)
-                                : Colors.white24,
-                          ),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _selectedServiceCategories.add(category);
-                              } else {
-                                _selectedServiceCategories.remove(category);
-                                _selectedServiceId = null;
-                              }
-                            });
-                          },
                         ),
-                      );
-                    }).toList(),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Viacha EN VIVO',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: mapForeground,
+                              ),
+                            ),
+                            Text(
+                              'Entrada de Viacha • Bolivia',
+                              style: TextStyle(fontSize: 11, color: mapMuted),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: AppColors.publicGreen,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text(
+                              'EN VIVO',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.publicGreen,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: MapServiceCategory.values.map((category) {
+                        final isSelected = _selectedServiceCategories.contains(
+                          category,
+                        );
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: FilterChip(
+                            selected: isSelected,
+                            showCheckmark: false,
+                            avatar: Icon(
+                              _serviceCategoryIcon(category),
+                              size: 18,
+                              color: isSelected
+                                  ? Colors.white
+                                  : _serviceCategoryColor(category),
+                            ),
+                            label: Text(_serviceCategoryLabel(category)),
+                            labelStyle: TextStyle(
+                              color: isSelected ? Colors.white : mapForeground,
+                              fontWeight: isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                            backgroundColor: mapSurface.withValues(alpha: 0.96),
+                            selectedColor: _serviceCategoryColor(category),
+                            side: BorderSide(
+                              color: isSelected
+                                  ? _serviceCategoryColor(category)
+                                  : isDark
+                                  ? Colors.white24
+                                  : AppColors.publicBorderLight,
+                            ),
+                            onSelected: (selected) {
+                              setState(() {
+                                if (selected) {
+                                  _selectedServiceCategories.add(category);
+                                } else {
+                                  _selectedServiceCategories.remove(category);
+                                  _selectedServiceId = null;
+                                }
+                              });
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -491,12 +523,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
   Marker _buildServiceMarker(MapServiceLocation service) {
     final isSelected = _selectedServiceId == service.id;
     final color = _serviceCategoryColor(service.category);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final markerSurface = isDark
+        ? AppColors.publicSurfaceDark
+        : AppColors.publicSurfaceLight;
+    final markerForeground = isDark
+        ? AppColors.publicTextDark
+        : AppColors.publicTextLight;
 
     return Marker(
       key: ValueKey('service-${service.id}'),
       point: service.point,
       width: isSelected ? 180 : 44,
-      height: isSelected ? 76 : 50,
+      height: isSelected ? 82 : 50,
       alignment: Alignment.bottomCenter,
       child: GestureDetector(
         onTap: () {
@@ -504,58 +543,68 @@ class _MapScreenState extends ConsumerState<MapScreen> {
             _selectedServiceId = isSelected ? null : service.id;
           });
         },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
           children: [
-            if (isSelected)
-              Container(
-                constraints: const BoxConstraints(maxWidth: 170),
-                margin: const EdgeInsets.only(bottom: 2),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF1E2538),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: color),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black38,
-                      blurRadius: 8,
-                      offset: Offset(0, 2),
+            Positioned(
+              bottom: 0,
+              child: SizedBox(
+                width: 42,
+                height: 46,
+                child: Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    Icon(Icons.location_on, size: 44, color: color),
+                    Positioned(
+                      top: 6,
+                      child: Icon(
+                        _serviceCategoryIcon(service.category),
+                        size: 17,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
-                child: Text(
-                  service.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold,
+              ),
+            ),
+            if (isSelected)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 50,
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 170),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: markerSurface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: color),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black38,
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      service.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: markerForeground,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            SizedBox(
-              width: 42,
-              height: 46,
-              child: Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  Icon(Icons.location_on, size: 44, color: color),
-                  Positioned(
-                    top: 6,
-                    child: Icon(
-                      _serviceCategoryIcon(service.category),
-                      size: 17,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ],
         ),
       ),

@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
 
 class AppColors {
-  static const Color primary = Color(0xFF1E2538);
+  static const Color primary = Color(0xFF123629);
   static const Color staffAccent = Color(0xFF34D399);
+  static const Color publicGreen = Color(0xFF059669);
+  static const Color publicAccent = Color(0xFF34D399);
+  static const Color publicCanvasLight = Color(0xFFF1F5F2);
+  static const Color publicSurfaceLight = Colors.white;
+  static const Color publicTextLight = Color(0xFF17251D);
+  static const Color publicMutedLight = Color(0xFF6B7A70);
+  static const Color publicBorderLight = Color(0xFFE2E8E4);
+  static const Color publicCanvasDark = Color(0xFF101713);
+  static const Color publicSurfaceDark = Color(0xFF17231D);
+  static const Color publicTextDark = Color(0xFFE7F0EA);
+  static const Color publicMutedDark = Color(0xFFA5B5AA);
   static const Color staffCanvasLight = Color(0xFFF3F6FA);
-  static const Color staffCanvasDark = Color(0xFF111827);
-  static const Color staffSurfaceDark = Color(0xFF1F2937);
+  static const Color staffCanvasDark = publicCanvasDark;
+  static const Color staffSurfaceDark = Color(0xFF1E3228);
   static const Color staffBorderLight = Color(0xFFE2E8F0);
-  static const Color backgroundLight = Color.fromARGB(255, 63, 63, 63);
+  static const Color backgroundLight = publicCanvasLight;
   static const Color surfaceLight = Colors.white;
 
-  static const Color backgroundDark = Color(0xFF0F1B15);
-  static const Color surfaceDark = Color(0xFF182828);
+  static const Color backgroundDark = publicCanvasDark;
+  static const Color surfaceDark = publicSurfaceDark;
   static const Color cardDark = Color(0xFF1E3228);
-  static const Color accentLime = Color(0xFF1E2538);
+  static const Color accentLime = publicAccent;
 }
 
 class AppTheme {
@@ -22,12 +33,12 @@ class AppTheme {
     final surface = isLight ? Colors.white : AppColors.staffSurfaceDark;
     final border = isLight
         ? AppColors.staffBorderLight
-        : const Color(0xFF374151);
+        : const Color(0xFF31513D);
     final foreground = isLight
         ? const Color(0xFF172033)
         : const Color(0xFFE5E7EB);
     final selectedNavigationColor = isLight
-        ? AppColors.primary
+        ? AppColors.publicGreen
         : AppColors.staffAccent;
 
     return base.copyWith(
@@ -120,8 +131,8 @@ class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.backgroundLight,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
-        primary: AppColors.primary,
+        seedColor: AppColors.publicGreen,
+        primary: AppColors.publicGreen,
         brightness: Brightness.light,
       ),
       cardTheme: CardThemeData(
@@ -136,14 +147,14 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color.fromARGB(255, 15, 22, 27),
+      scaffoldBackgroundColor: AppColors.publicCanvasDark,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.primary,
+        seedColor: AppColors.publicGreen,
         brightness: Brightness.dark,
-        surface: AppColors.surfaceDark,
+        surface: AppColors.publicSurfaceDark,
       ),
       cardTheme: CardThemeData(
-        color: const Color.fromARGB(255, 30, 37, 56),
+        color: AppColors.publicSurfaceDark,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
