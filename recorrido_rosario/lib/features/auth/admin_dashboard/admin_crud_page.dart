@@ -764,12 +764,17 @@ class _AdminCrudPageState extends State<_AdminCrudPage> {
       value: options.any((option) => option['value'] == selected)
           ? selected
           : null,
+      isExpanded: true,
       decoration: InputDecoration(labelText: field.label),
       items: [
         for (final option in options)
           DropdownMenuItem(
             value: option['value'],
-            child: Text(option['label'] ?? ''),
+            child: Text(
+              option['label'] ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
       ],
       validator: field.required

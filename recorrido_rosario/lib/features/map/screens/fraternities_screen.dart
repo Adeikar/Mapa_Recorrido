@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/models/fraternity_model.dart';
 import '../../fraternities/providers/fraternities_provider.dart';
 import '../providers/public_preferences_provider.dart';
+import '../providers/tracker_locations_provider.dart';
 
 class FraternitiesScreen extends ConsumerStatefulWidget {
   const FraternitiesScreen({super.key, required this.onViewOnMap});
@@ -255,74 +256,86 @@ class _FraternitiesScreenState extends ConsumerState<FraternitiesScreen> {
         final muted = isDark
             ? AppColors.publicMutedDark
             : AppColors.publicMutedLight;
-        final isFinished = fraternity.status.toLowerCase() == 'finished';
-        final hasLocation =
-            fraternity.latitude != null && fraternity.longitude != null;
+        return Consumer(
+          builder: (context, ref, _) {
+            final locations =
+                ref.watch(trackerLocationsProvider).valueOrNull ?? [];
+            final isInProgress =
+                fraternity.status == 'started' ||
+                fraternity.status == 'halfway';
+            final hasLiveLocation = locations.any(
+              (location) => location.fraternityId == fraternity.id,
+            );
+            final canViewOnMap = isInProgress && hasLiveLocation;
+            final buttonLabel = switch (fraternity.status) {
+              'finished' => 'Recorrido finalizado',
+              'pending' => 'Aún no inicia el recorrido',
+              _ =>
+                hasLiveLocation
+                    ? 'Ver en el mapa'
+                    : 'Ubicación en vivo no disponible',
+            };
 
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: muted.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(4),
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: muted.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  fraternity.name,
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  fraternity.description?.trim().isNotEmpty == true
-                      ? fraternity.description!
-                      : 'Aún no hay una reseña publicada para esta fraternidad.',
-                  style: TextStyle(color: muted, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _statusLabel(fraternity.status),
-                  style: const TextStyle(
-                    color: AppColors.publicGreen,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: isFinished || !hasLocation
-                        ? null
-                        : () {
-                            Navigator.of(context).pop();
-                            widget.onViewOnMap(fraternity);
-                          },
-                    icon: const Icon(Icons.map_outlined),
-                    label: Text(
-                      isFinished
-                          ? 'Recorrido finalizado'
-                          : hasLocation
-                          ? 'Ver en el mapa'
-                          : 'Ubicación no disponible',
+                    const SizedBox(height: 20),
+                    Text(
+                      fraternity.name,
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 7),
+                    Text(
+                      fraternity.description?.trim().isNotEmpty == true
+                          ? fraternity.description!
+                          : 'Aún no hay una reseña publicada para esta fraternidad.',
+                      style: TextStyle(color: muted, height: 1.4),
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      _statusLabel(fraternity.status),
+                      style: const TextStyle(
+                        color: AppColors.publicGreen,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: canViewOnMap
+                            ? () {
+                                Navigator.of(context).pop();
+                                widget.onViewOnMap(fraternity);
+                              }
+                            : null,
+                        icon: const Icon(Icons.map_outlined),
+                        label: Text(buttonLabel),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );

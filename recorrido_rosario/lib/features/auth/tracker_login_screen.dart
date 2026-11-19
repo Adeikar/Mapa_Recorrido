@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -121,18 +122,27 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
         return;
       }
 
+      if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+        await client.auth.signOut();
+        if (mounted) {
+          setState(() {
+            _errorMessage =
+                'El rastreo solo se puede usar desde la aplicación Android.';
+          });
+        }
+        return;
+      }
+
       final tracker = await client
           .from('trackers')
-          .select('id, fraternity_id, is_active')
+          .select('fraternity_id, is_active')
           .eq('user_id', user.id)
           .maybeSingle()
           .timeout(_requestTimeout);
 
-      final trackerId = tracker?['id'];
       final fraternityId = tracker?['fraternity_id'];
       if (tracker == null ||
           tracker['is_active'] != true ||
-          trackerId is! String ||
           fraternityId is! String ||
           fraternityId.isEmpty) {
         await client.auth.signOut();
@@ -179,8 +189,6 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (context) => TrackerHomeScreen(
-            trackerId: trackerId,
-            fraternityId: fraternityId,
             fraternityName: name,
             fraternityNumber: number.toInt(),
             status: status,
@@ -272,6 +280,20 @@ class _TrackerLoginScreenState extends State<TrackerLoginScreen> {
                                     ),
                                 textAlign: TextAlign.center,
                               ),
+                              if (kIsWeb ||
+                                  defaultTargetPlatform !=
+                                      TargetPlatform.android) ...[
+                                const SizedBox(height: 10),
+                                const Text(
+                                  'Los rastreadores deben usar la aplicación Android. '
+                                  'En la web solo pueden ingresar los administradores.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Color(0xFFD8EBDD),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 20),
                               Card(
                                 color: const Color(0xFFF8FAFC),

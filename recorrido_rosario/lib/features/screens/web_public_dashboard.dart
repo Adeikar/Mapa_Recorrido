@@ -285,7 +285,11 @@ class _WebLivePanelState extends ConsumerState<_WebLivePanel> {
           final onlineCount = sorted.where((fraternity) {
             final location = latestLocationByFraternity[fraternity.id];
             final updatedAt = location?.updatedAt;
-            return updatedAt != null &&
+            final isInProgress =
+                fraternity.status == 'started' ||
+                fraternity.status == 'halfway';
+            return isInProgress &&
+                updatedAt != null &&
                 DateTime.now().difference(updatedAt.toLocal()) <=
                     const Duration(seconds: 30);
           }).length;
@@ -462,9 +466,10 @@ class _WebLivePanelState extends ConsumerState<_WebLivePanel> {
                                     location!.updatedAt!.toLocal(),
                                   ) <=
                                   const Duration(seconds: 30);
-                          final canFollow =
-                              fraternity.status.toLowerCase() != 'finished' &&
-                              (location != null || fraternity.latitude != null);
+                          final isInProgress =
+                              fraternity.status == 'started' ||
+                              fraternity.status == 'halfway';
+                          final canFollow = isInProgress && location != null;
 
                           return Material(
                             color: isSelected

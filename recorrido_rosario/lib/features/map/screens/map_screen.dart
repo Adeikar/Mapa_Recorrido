@@ -39,13 +39,15 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (fraternity != null && fraternity.id != oldWidget.fraternityToShow?.id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        if (!_isTrackingStatus(fraternity.status)) return;
 
-        final latitude = fraternity.latitude;
-        final longitude = fraternity.longitude;
-
-        if (latitude == null || longitude == null) return;
-
-        _mapController.move(LatLng(latitude, longitude), 16);
+        final locations = ref.read(trackerLocationsProvider).valueOrNull ?? [];
+        for (final location in locations) {
+          if (location.fraternityId == fraternity.id) {
+            _mapController.move(location.point, 16);
+            break;
+          }
+        }
       });
     }
 
@@ -265,62 +267,64 @@ class _MapScreenState extends ConsumerState<MapScreen> {
               // 3. Capa de Marcadores en Tiempo Real
               fraternitiesAsync.when(
                 data: (fraternities) {
-                  final markers = fraternities.map((fraternity) {
-                    final liveLocation =
-                        locationsByFraternity[fraternity.id]?.point;
-                    final point =
-                        liveLocation ??
-                        LatLng(
-                          fraternity.latitude ?? -16.6528,
-                          fraternity.longitude ?? -68.3006,
-                        );
+                  final markers = fraternities
+                      .where(
+                        (fraternity) => _isTrackingStatus(fraternity.status),
+                      )
+                      .map((fraternity) {
+                        final liveLocation =
+                            locationsByFraternity[fraternity.id];
+                        if (liveLocation == null) return null;
 
-                    return Marker(
-                      point: point,
-                      width: 55,
-                      height: 55,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF34D399),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(
-                                0xFF34D399,
-                              ).withValues(alpha: 0.4),
-                              blurRadius: 12,
-                              spreadRadius: 2,
-                              offset: const Offset(0, 4),
+                        return Marker(
+                          point: liveLocation.point,
+                          width: 55,
+                          height: 55,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF34D399),
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(
+                                    0xFF34D399,
+                                  ).withValues(alpha: 0.4),
+                                  blurRadius: 12,
+                                  spreadRadius: 2,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
+                            child: Container(
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(30),
+                                child: fraternity.logoUrl != null
+                                    ? Image.network(
+                                        fraternity.logoUrl!,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Icon(
+                                              Icons.groups,
+                                              color: Color(0xFF34D399),
+                                            ),
+                                      )
+                                    : const Icon(
+                                        Icons.groups,
+                                        color: Color(0xFF34D399),
+                                        size: 28,
+                                      ),
+                              ),
+                            ),
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(30),
-                            child: fraternity.logoUrl != null
-                                ? Image.network(
-                                    fraternity.logoUrl!,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Icon(
-                                      Icons.groups,
-                                      color: Color(0xFF34D399),
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.groups,
-                                    color: Color(0xFF34D399),
-                                    size: 28,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList();
+                        );
+                      })
+                      .whereType<Marker>()
+                      .toList();
 
                   return MarkerLayer(markers: markers);
                 },
@@ -518,6 +522,11 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         ],
       ),
     );
+  }
+
+  bool _isTrackingStatus(String status) {
+    final normalizedStatus = status.toLowerCase();
+    return normalizedStatus == 'started' || normalizedStatus == 'halfway';
   }
 
   Marker _buildServiceMarker(MapServiceLocation service) {

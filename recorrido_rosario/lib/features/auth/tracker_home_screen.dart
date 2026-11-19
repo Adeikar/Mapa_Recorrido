@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -9,15 +11,11 @@ import '../../core/theme/app_theme.dart';
 class TrackerHomeScreen extends StatefulWidget {
   const TrackerHomeScreen({
     super.key,
-    required this.trackerId,
-    required this.fraternityId,
     required this.fraternityName,
     required this.fraternityNumber,
     required this.status,
   });
 
-  final String trackerId;
-  final String fraternityId;
   final String fraternityName;
   final int fraternityNumber;
   final String status;
@@ -26,36 +24,20 @@ class TrackerHomeScreen extends StatefulWidget {
   State<TrackerHomeScreen> createState() => _TrackerHomeScreenState();
 }
 
-class _TrackerHomeScreenState extends State<TrackerHomeScreen>
-    with WidgetsBindingObserver {
+class _TrackerHomeScreenState extends State<TrackerHomeScreen> {
   late String _status = widget.status;
   bool _isUpdatingStatus = false;
   bool _isTracking = false;
   bool _isSendingLocation = false;
-  Timer? _locationTimer;
+  StreamSubscription<Position>? _positionSubscription;
   DateTime? _lastLocationUpdate;
   String? _errorMessage;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _locationTimer?.cancel();
+    final subscription = _positionSubscription;
+    if (subscription != null) unawaited(subscription.cancel());
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed && _isTracking) {
-      _stopTracking(
-        message: 'El envío de ubicación se pausó al salir de esta pantalla.',
-      );
-    }
   }
 
   String get statusLabel {
@@ -122,6 +104,18 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
     });
 
     try {
+      if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+        throw StateError(
+          'El rastreo solo está disponible en la aplicación Android.',
+        );
+      }
+
+      if (!await Permission.notification.request().isGranted) {
+        throw StateError(
+          'Activa las notificaciones para ver el aviso persistente del rastreo.',
+        );
+      }
+
       if (!await Geolocator.isLocationServiceEnabled()) {
         throw StateError('Activa los servicios de ubicación del dispositivo.');
       }
@@ -139,15 +133,43 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
         );
       }
 
+      if (permission == LocationPermission.whileInUse) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission != LocationPermission.always) {
+        throw StateError(
+          'Para compartir con la pantalla apagada, configura Ubicación como "Permitir todo el tiempo" en los ajustes de la aplicación.',
+        );
+      }
+
       final locationSent = await _sendCurrentLocation();
       if (!locationSent) return;
       if (!mounted) return;
+      final subscription =
+          Geolocator.getPositionStream(
+            locationSettings: AndroidSettings(
+              accuracy: LocationAccuracy.high,
+              distanceFilter: 0,
+              intervalDuration: const Duration(seconds: 10),
+              foregroundNotificationConfig: ForegroundNotificationConfig(
+                notificationTitle: 'Ubicación compartida',
+                notificationText:
+                    'Se comparte la ubicación de ${widget.fraternityName}.',
+                notificationChannelName: 'Seguimiento de fraternidades',
+                enableWakeLock: true,
+                setOngoing: true,
+              ),
+            ),
+          ).listen(
+            (position) => unawaited(_publishPosition(position)),
+            onError: (Object error) {
+              _stopTracking(
+                message: 'Se detuvo el servicio de ubicación: $error',
+              );
+            },
+          );
+      _positionSubscription = subscription;
       setState(() => _isTracking = true);
-      _locationTimer?.cancel();
-      _locationTimer = Timer.periodic(
-        const Duration(seconds: 10),
-        (_) => _sendCurrentLocation(),
-      );
     } on Object catch (error) {
       if (mounted) setState(() => _errorMessage = error.toString());
     } finally {
@@ -156,20 +178,33 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
   }
 
   Future<bool> _sendCurrentLocation() async {
-    if (_isSendingLocation) return false;
-    _isSendingLocation = true;
     try {
       final position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high,
         timeLimit: const Duration(seconds: 8),
       );
-      await Supabase.instance.client.from('locations').upsert({
-        'tracker_id': widget.trackerId,
-        'fraternity_id': widget.fraternityId,
-        'latitude': position.latitude,
-        'longitude': position.longitude,
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'tracker_id');
+      return await _publishPosition(position);
+    } on Object catch (error) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'No se pudo enviar la ubicación: $error',
+        );
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _publishPosition(Position position) async {
+    if (_isSendingLocation) return false;
+    _isSendingLocation = true;
+    try {
+      await Supabase.instance.client.rpc(
+        'tracker_publish_location',
+        params: {
+          'target_latitude': position.latitude,
+          'target_longitude': position.longitude,
+        },
+      );
       if (mounted) {
         setState(() {
           _lastLocationUpdate = DateTime.now();
@@ -190,8 +225,9 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
   }
 
   void _stopTracking({String? message}) {
-    _locationTimer?.cancel();
-    _locationTimer = null;
+    final subscription = _positionSubscription;
+    _positionSubscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
     if (mounted) {
       setState(() {
         _isTracking = false;
@@ -201,6 +237,7 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
   }
 
   Future<void> _signOut(BuildContext context) async {
+    _stopTracking();
     await Supabase.instance.client.auth.signOut();
 
     if (context.mounted) {
@@ -394,6 +431,21 @@ class _TrackerHomeScreenState extends State<TrackerHomeScreen>
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                          if ((_status == 'started' || _status == 'halfway') &&
+                              !_isTracking) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              'Al compartir, el rastreo seguirá con la pantalla apagada. '
+                              'Android mostrará una notificación mientras esté activo.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
                               textAlign: TextAlign.center,
                             ),
                           ],
