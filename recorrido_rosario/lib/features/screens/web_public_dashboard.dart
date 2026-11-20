@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:recorrido_rosario/core/theme/app_theme.dart';
@@ -129,44 +131,42 @@ class WebPublicDashboard extends StatelessWidget {
               ],
             ),
           ),
+          Expanded(child: _buildCurrentPage(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentPage(BuildContext context) {
+    return switch (currentIndex) {
+      0 => Row(
+        children: [
+          SizedBox(
+            width: MediaQuery.sizeOf(context).width >= 1350 ? 350 : 315,
+            child: _WebLivePanel(
+              selectedFraternityId: fraternityToShow?.id,
+              onSelect: onViewFraternity,
+            ),
+          ),
           Expanded(
-            child: IndexedStack(
-              index: currentIndex,
-              children: [
-                Row(
-                  children: [
-                    SizedBox(
-                      width: MediaQuery.sizeOf(context).width >= 1350
-                          ? 350
-                          : 315,
-                      child: _WebLivePanel(
-                        selectedFraternityId: fraternityToShow?.id,
-                        onSelect: onViewFraternity,
-                      ),
-                    ),
-                    Expanded(
-                      child: MapScreen(
-                        fraternityToShow: fraternityToShow,
-                        serviceToShow: serviceToShow,
-                        showHeader: false,
-                      ),
-                    ),
-                  ],
-                ),
-                const NotificationsScreen(),
-                ProfileScreen(
-                  themeMode: themeMode,
-                  onThemeModeChanged: onThemeModeChanged,
-                  onNavigate: onNavigate,
-                ),
-                FraternitiesScreen(onViewOnMap: onViewFraternity),
-                ServicesScreen(onServiceSelected: onViewService),
-              ],
+            child: MapScreen(
+              fraternityToShow: fraternityToShow,
+              serviceToShow: serviceToShow,
+              showHeader: false,
             ),
           ),
         ],
       ),
-    );
+      1 => const NotificationsScreen(),
+      2 => ProfileScreen(
+        themeMode: themeMode,
+        onThemeModeChanged: onThemeModeChanged,
+        onNavigate: onNavigate,
+      ),
+      3 => FraternitiesScreen(onViewOnMap: onViewFraternity),
+      4 => ServicesScreen(onServiceSelected: onViewService),
+      _ => const SizedBox.shrink(),
+    };
   }
 }
 
@@ -223,9 +223,11 @@ class _WebLivePanelState extends ConsumerState<_WebLivePanel> {
   final _searchController = TextEditingController();
   String _query = '';
   String _statusFilter = 'all';
+  Timer? _searchDebounce;
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -377,7 +379,15 @@ class _WebLivePanelState extends ConsumerState<_WebLivePanel> {
                     const SizedBox(height: 16),
                     TextField(
                       controller: _searchController,
-                      onChanged: (value) => setState(() => _query = value),
+                      onChanged: (value) {
+                        _searchDebounce?.cancel();
+                        _searchDebounce = Timer(
+                          const Duration(milliseconds: 180),
+                          () {
+                            if (mounted) setState(() => _query = value);
+                          },
+                        );
+                      },
                       decoration: InputDecoration(
                         hintText: 'Buscar fraternidad',
                         prefixIcon: const Icon(Icons.search),
@@ -681,6 +691,8 @@ class _FraternityAvatar extends StatelessWidget {
           : Image.network(
               fraternity.logoUrl!,
               fit: BoxFit.cover,
+              cacheWidth: 96,
+              filterQuality: FilterQuality.low,
               errorBuilder: (_, __, ___) =>
                   Icon(Icons.groups_outlined, color: foreground, size: 20),
             ),

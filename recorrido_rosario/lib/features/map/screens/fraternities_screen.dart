@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,9 +23,11 @@ class _FraternitiesScreenState extends ConsumerState<FraternitiesScreen> {
   final _searchFocusNode = FocusNode();
   String _query = '';
   String _category = 'Todas';
+  Timer? _searchDebounce;
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
@@ -80,9 +84,7 @@ class _FraternitiesScreenState extends ConsumerState<FraternitiesScreen> {
         ],
       ),
       body: fraternitiesAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.publicGreen),
-        ),
+        loading: () => const _FraternityListSkeleton(),
         error: (error, stack) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -125,7 +127,15 @@ class _FraternitiesScreenState extends ConsumerState<FraternitiesScreen> {
                       TextField(
                         controller: _searchController,
                         focusNode: _searchFocusNode,
-                        onChanged: (value) => setState(() => _query = value),
+                        onChanged: (value) {
+                          _searchDebounce?.cancel();
+                          _searchDebounce = Timer(
+                            const Duration(milliseconds: 180),
+                            () {
+                              if (mounted) setState(() => _query = value);
+                            },
+                          );
+                        },
                         style: TextStyle(color: foreground, fontSize: 13),
                         decoration: InputDecoration(
                           hintText: 'Busca una fraternidad o danza',
@@ -613,6 +623,8 @@ class _FraternityAvatar extends StatelessWidget {
           : Image.network(
               logoUrl,
               fit: BoxFit.cover,
+              cacheWidth: 96,
+              filterQuality: FilterQuality.low,
               errorBuilder: (_, __, ___) => Center(
                 child: Text(
                   _initials(fraternity.name),
@@ -624,6 +636,30 @@ class _FraternityAvatar extends StatelessWidget {
                 ),
               ),
             ),
+    );
+  }
+}
+
+class _FraternityListSkeleton extends StatelessWidget {
+  const _FraternityListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).brightness == Brightness.dark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: 6,
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      itemBuilder: (_, __) => Container(
+        height: 76,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
     );
   }
 }

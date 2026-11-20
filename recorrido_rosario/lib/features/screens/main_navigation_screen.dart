@@ -28,6 +28,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _currentIndex = 0;
   FraternityModel? _selectedFraternity;
   MapServiceLocation? _selectedService;
+  final List<Widget?> _pages = List<Widget?>.filled(5, null);
 
   @override
   Widget build(BuildContext context) {
@@ -55,20 +56,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: [
-          MapScreen(
-            fraternityToShow: _selectedFraternity,
-            serviceToShow: _selectedService,
-          ),
-          const NotificationsScreen(),
-          ProfileScreen(
-            themeMode: widget.themeMode,
-            onThemeModeChanged: widget.onThemeModeChanged,
-            onNavigate: _navigateTo,
-          ),
-          FraternitiesScreen(onViewOnMap: _showFraternityOnMap),
-          ServicesScreen(onServiceSelected: _showServiceOnMap),
-        ],
+        children: List<Widget>.generate(5, (index) {
+          if (index == _currentIndex) {
+            return _currentPage(index);
+          }
+          return _pages[index] ?? const SizedBox.shrink();
+        }),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
@@ -116,6 +109,29 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         ],
       ),
     );
+  }
+
+  Widget _currentPage(int index) {
+    if (index == 0) {
+      return MapScreen(
+        fraternityToShow: _selectedFraternity,
+        serviceToShow: _selectedService,
+      );
+    }
+    if (index == 2) {
+      return ProfileScreen(
+      themeMode: widget.themeMode,
+      onThemeModeChanged: widget.onThemeModeChanged,
+      onNavigate: _navigateTo,
+      );
+    }
+
+    return _pages[index] ??= switch (index) {
+      1 => const NotificationsScreen(),
+      3 => FraternitiesScreen(onViewOnMap: _showFraternityOnMap),
+      4 => ServicesScreen(onServiceSelected: _showServiceOnMap),
+      _ => const SizedBox.shrink(),
+    };
   }
 
   void _showFraternityOnMap(FraternityModel fraternity) {

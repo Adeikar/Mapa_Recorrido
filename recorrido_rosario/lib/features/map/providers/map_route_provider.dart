@@ -9,13 +9,27 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 final mapRouteProvider = StreamProvider<MapRouteData>((ref) {
   final client = Supabase.instance.client;
   final controller = StreamController<MapRouteData>();
+  var refreshInProgress = false;
+  var refreshRequested = false;
 
   Future<void> refreshRoute() async {
+    if (refreshInProgress) {
+      refreshRequested = true;
+      return;
+    }
+
+    refreshInProgress = true;
     try {
       final route = await _loadRouteData(client);
       if (!controller.isClosed) controller.add(route);
     } on Object catch (error, stackTrace) {
       if (!controller.isClosed) controller.addError(error, stackTrace);
+    } finally {
+      refreshInProgress = false;
+      if (refreshRequested && !controller.isClosed) {
+        refreshRequested = false;
+        unawaited(refreshRoute());
+      }
     }
   }
 
@@ -45,20 +59,13 @@ Future<MapRouteData> _loadRouteData(SupabaseClient client) async {
       .eq('is_active', true)
       .maybeSingle();
 
-  final localRoute = await _loadLocalRoute();
-  if (activeEvent == null) return localRoute;
+  if (activeEvent == null) return _loadLocalRoute();
 
   final routeSource = activeEvent['route_geojson'];
-  final route = routeSource == null
-      ? localRoute
-      : parseMapRouteGeoJson(
-          routeSource is String ? jsonDecode(routeSource) : routeSource,
-        );
+  if (routeSource == null) return _loadLocalRoute();
 
-  return MapRouteData(
-    routeSegments: route.routeSegments,
-    landmarks: route.landmarks,
-    services: route.services,
+  return parseMapRouteGeoJson(
+    routeSource is String ? jsonDecode(routeSource) : routeSource,
   );
 }
 
